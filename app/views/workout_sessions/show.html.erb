@@ -1,0 +1,37 @@
+<% content_for :title, @workout_session.title %>
+
+<header class="page-header">
+  <div>
+    <p class="eyebrow"><%= (@workout_session.performed_on || Date.current).strftime("%a %-d %b %Y") %></p>
+    <h1><%= @workout_session.title %></h1>
+  </div>
+  <% if @workout_session.completed? %>
+    <span class="tag tag--completed">Done</span>
+  <% else %>
+    <span class="tag tag--in_progress">Logging</span>
+  <% end %>
+</header>
+
+<% @exercise_sessions.each do |exercise| %>
+  <%= render "exercise", exercise: exercise %>
+<% end %>
+
+<section class="card">
+  <%= form_with model: @workout_session, method: :patch do |f| %>
+    <div class="field">
+      <%= f.label :notes, "Workout note" %>
+      <%= f.text_area :notes, placeholder: "Optional — anything worth remembering about today." %>
+    </div>
+    <%= f.submit "Save note", class: "btn btn--ghost btn--sm" %>
+  <% end %>
+</section>
+
+<div class="btn-stack" style="margin-top:14px;">
+  <% unless @workout_session.completed? %>
+    <%= button_to "Finish workout", complete_workout_session_path(@workout_session),
+          method: :patch, class: "btn btn--success" %>
+  <% end %>
+  <%= button_to "Delete workout", workout_session_path(@workout_session),
+        method: :delete, class: "btn btn--ghost btn--danger",
+        form: { data: { turbo_confirm: "Delete this workout and all its sets?" } } %>
+</div>

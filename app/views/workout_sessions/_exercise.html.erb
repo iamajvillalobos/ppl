@@ -1,0 +1,55 @@
+<section class="card exercise <%= 'is-done' if exercise.completed? %>" id="exercise_<%= exercise.id %>">
+  <div class="exercise__head">
+    <div>
+      <h3><%= exercise.name %></h3>
+      <p class="exercise__meta"><%= exercise.target_sets %> × <%= exercise.rep_range %> reps</p>
+    </div>
+    <div>
+      <% if exercise.is_optional? %><span class="tag tag--optional">Optional</span><% end %>
+    </div>
+  </div>
+
+  <p class="helper">
+    <% if (prev = exercise.previous_performance_summary) %>
+      <span>Last: <%= prev %></span>
+    <% else %>
+      <span class="none">No previous data</span>
+    <% end %>
+    <% if (hint = exercise.progression_hint) %>
+      <span class="<%= hint.start_with?('Ready') ? 'up' : '' %>">· <%= hint.sub(' next time.', '') %></span>
+    <% end %>
+  </p>
+
+  <div class="sets">
+    <div class="sets__head">
+      <span>Set</span><span>Weight</span><span>Reps</span><span>Done</span><span></span>
+    </div>
+
+    <% exercise.set_entries.each do |set| %>
+      <div class="set-row <%= 'is-done' if set.completed? %>">
+        <%= form_with model: set, url: set_entry_path(set), method: :patch, class: "set-row__form" do |f| %>
+          <div class="set-row__num"><%= format("%02d", set.set_number) %></div>
+          <%= f.number_field :weight, step: "0.5", inputmode: "decimal",
+                placeholder: "kg", value: set.display_weight, "aria-label": "Weight in kg" %>
+          <%= f.number_field :reps, inputmode: "numeric", placeholder: "—", "aria-label": "Reps" %>
+          <div class="set-row__check">
+            <%= f.check_box :completed, onchange: "this.form.requestSubmit()", "aria-label": "Mark set done" %>
+          </div>
+        <% end %>
+        <%= button_to "✕", set_entry_path(set), method: :delete, class: "set-row__delete",
+              title: "Delete set", form: { class: "inline-form",
+              data: { turbo_confirm: "Delete set #{set.set_number}?" } } %>
+      </div>
+    <% end %>
+  </div>
+
+  <div class="set-actions">
+    <%= button_to "+ Add set", set_entries_path(exercise_session_id: exercise.id), method: :post,
+          class: "btn btn--sm btn--ghost" %>
+    <%= form_with model: exercise, url: exercise_session_path(exercise), method: :patch, class: "inline-form" do |f| %>
+      <%= f.hidden_field :completed, value: !exercise.completed? %>
+      <%= f.submit exercise.completed? ? "Reopen" : "Mark done",
+            class: "btn btn--sm #{'btn--success' unless exercise.completed?}" %>
+    <% end %>
+  </div>
+</section>

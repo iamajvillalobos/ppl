@@ -1,0 +1,20 @@
+<% content_for :title, "Exercises" %>
+
+<header class="page-header">
+  <div>
+    <h1>Exercises</h1>
+  </div>
+</header>
+
+<% if @names.empty? %>
+  <p class="muted">No exercises logged yet. Start a workout to build history.</p>
+<% else %>
+  <ul class="list">
+    <% @names.each do |name| %>
+      <li class="list__item">
+        <%= link_to name, exercise_history_path(name) %>
+        <span class="list__chev">→</span>
+      </li>
+    <% end %>
+  </ul>
+<% end %>

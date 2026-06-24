@@ -1,0 +1,31 @@
+<% content_for :title, "History" %>
+
+<header class="page-header">
+  <div>
+    <h1>History</h1>
+  </div>
+</header>
+
+<% if @weeks.empty? %>
+  <p class="muted">No workouts logged yet.</p>
+<% else %>
+  <% @weeks.each do |week_start, sessions| %>
+    <p class="week-label">
+      <span>Week of <%= week_start.strftime("%-d %b") %></span>
+      <span><%= sessions.count { |s| s.completed? } %> done</span>
+    </p>
+    <ul class="list">
+      <% sessions.each do |session| %>
+        <li class="list__item">
+          <div>
+            <%= link_to session.title, workout_session_path(session) %>
+            <div class="list__sub">
+              <%= (session.performed_on || session.created_at.to_date).strftime("%a %-d %b") %>
+            </div>
+          </div>
+          <span class="tag tag--<%= session.status %>"><%= session.status.humanize %></span>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+<% end %>

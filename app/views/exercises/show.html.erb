@@ -1,0 +1,43 @@
+<% content_for :title, @name %>
+
+<header class="page-header">
+  <div>
+    <p class="eyebrow"><%= link_to "← Exercises", exercises_path %></p>
+    <h1><%= @name %></h1>
+  </div>
+</header>
+
+<% @sessions.each do |exercise| %>
+  <% sets = exercise.set_entries.select { |s| s.reps.present? || s.weight.present? } %>
+  <section class="card">
+    <div class="exercise__head">
+      <div>
+        <h3><%= link_to exercise.workout_session.title, workout_session_path(exercise.workout_session) %></h3>
+        <p class="exercise__meta">
+          <%= (exercise.workout_session.performed_on || exercise.workout_session.created_at.to_date).strftime("%a %-d %b %Y") %>
+        </p>
+      </div>
+      <span class="tag tag--<%= exercise.workout_session.status %>"><%= exercise.workout_session.status.humanize %></span>
+    </div>
+
+    <% if sets.any? %>
+      <table class="log-table">
+        <tr><th>Set</th><th>Weight</th><th>Reps</th></tr>
+        <% sets.each do |set| %>
+          <tr>
+            <td><%= format("%02d", set.set_number) %></td>
+            <td><%= set.display_weight ? "#{set.display_weight} kg" : "—" %></td>
+            <td><%= set.reps || "—" %></td>
+          </tr>
+        <% end %>
+      </table>
+
+      <p class="muted small mono" style="margin-top:8px;">
+        Best <%= (best_w = sets.map(&:weight).compact.max) ? "#{best_w == best_w.to_i ? best_w.to_i : best_w}kg" : "—" %>
+        · Top reps <%= sets.map(&:reps).compact.max || "—" %>
+      </p>
+    <% else %>
+      <p class="muted small">No sets logged.</p>
+    <% end %>
+  </section>
+<% end %>

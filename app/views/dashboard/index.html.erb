@@ -1,0 +1,95 @@
+<% content_for :title, "Today" %>
+
+<header class="page-header">
+  <div>
+    <h1>Today</h1>
+  </div>
+</header>
+
+<% if @suggested_template %>
+  <% last_template = @last_completed&.workout_template %>
+  <div class="rotation">
+    <% @templates.each do |t| %>
+      <%
+        klass = if t == @suggested_template
+                  "is-next"
+                elsif t == last_template
+                  "is-done"
+                end
+      %>
+      <div class="rotation__seg <%= klass %>">
+        <%= t.name.split.first %>
+        <span class="dot"><%= t == @suggested_template ? "next" : (t == last_template ? "✓" : "·") %></span>
+      </div>
+    <% end %>
+  </div>
+
+  <section class="hero">
+    <p class="eyebrow">Next up</p>
+    <p class="hero__name"><%= @suggested_template.name %></p>
+    <p class="hero__sub">
+      <% if @last_completed %>
+        Last: <%= @last_completed.title %> · <%= @last_completed.performed_on.strftime("%a %-d %b") %>
+      <% else %>
+        Your first workout — start here.
+      <% end %>
+    </p>
+    <div style="margin-top:16px;">
+      <%= button_to "Start #{@suggested_template.name}",
+            workout_sessions_path(workout_template_id: @suggested_template.id),
+            class: "btn btn--primary" %>
+    </div>
+  </section>
+<% else %>
+  <section class="card">
+    <p>No workout templates yet. Run <code>bin/rails db:seed</code> to load the default plan.</p>
+  </section>
+<% end %>
+
+<h2>Consistency</h2>
+<section class="stats">
+  <div class="stat">
+    <div class="stat__value"><%= @this_week_count %><span class="unit"> / wk</span></div>
+    <div class="stat__label">This week</div>
+  </div>
+  <div class="stat">
+    <div class="stat__value"><%= @month_rate %><span class="unit">%</span></div>
+    <div class="stat__label">This month</div>
+  </div>
+  <div class="stat">
+    <div class="stat__value"><%= @month_completed %></div>
+    <div class="stat__label">Workouts this month</div>
+  </div>
+  <div class="stat">
+    <div class="stat__value"><%= @total_completed %></div>
+    <div class="stat__label">Total completed</div>
+  </div>
+</section>
+
+<% if @templates.any? %>
+  <h2>Start a different day</h2>
+  <div class="btn-stack">
+    <% @templates.each do |template| %>
+      <%= button_to template.name,
+            workout_sessions_path(workout_template_id: template.id),
+            class: "btn btn--ghost" %>
+    <% end %>
+  </div>
+<% end %>
+
+<h2>Recent</h2>
+<% if @recent_sessions.any? %>
+  <ul class="list">
+    <% @recent_sessions.each do |session| %>
+      <li class="list__item">
+        <div>
+          <%= link_to session.title, workout_session_path(session) %>
+          <div class="list__sub"><%= (session.performed_on || session.created_at.to_date).strftime("%a %-d %b") %></div>
+        </div>
+        <span class="tag tag--<%= session.status %>"><%= session.status.humanize %></span>
+      </li>
+    <% end %>
+  </ul>
+<% else %>
+  <p class="muted">No sessions yet.</p>
+<% end %>

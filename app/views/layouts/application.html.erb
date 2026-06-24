@@ -1,29 +1,50 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
-    <title><%= content_for(:title) || "Ppl" %></title>
-    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title><%= content_for(:title) || "Workout" %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="application-name" content="Ppl">
     <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Workout">
+    <meta name="theme-color" content="#0f1115">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
 
     <%= yield :head %>
 
-    <%# Enable PWA manifest for installable apps (make sure to enable in config/routes.rb too!) %>
-    <%#= tag.link rel: "manifest", href: pwa_manifest_path(format: :json) %>
-
     <link rel="icon" href="/icon.png" type="image/png">
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/icon.png">
 
-    <%# Includes all stylesheet files in app/assets/stylesheets %>
     <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
   </head>
 
   <body>
-    <%= yield %>
+    <main class="app">
+      <% if notice.present? %>
+        <p class="flash flash--notice"><%= notice %></p>
+      <% end %>
+      <% if alert.present? %>
+        <p class="flash flash--alert"><%= alert %></p>
+      <% end %>
+
+      <%= yield %>
+    </main>
+
+    <nav class="bottom-nav">
+      <%= link_to root_path, class: "bottom-nav__item #{'is-active' if current_page?(root_path)}" do %>
+        <span class="bottom-nav__icon">⌂</span>
+        <span class="bottom-nav__label">Today</span>
+      <% end %>
+      <%= link_to history_path, class: "bottom-nav__item #{'is-active' if current_page?(history_path)}" do %>
+        <span class="bottom-nav__icon">≣</span>
+        <span class="bottom-nav__label">History</span>
+      <% end %>
+      <%= link_to exercises_path, class: "bottom-nav__item #{'is-active' if current_page?(exercises_path)}" do %>
+        <span class="bottom-nav__icon">▦</span>
+        <span class="bottom-nav__label">Exercises</span>
+      <% end %>
+    </nav>
   </body>
 </html>
