@@ -1,7 +1,7 @@
 class ExerciseSession < ApplicationRecord
   belongs_to :workout_session
   belongs_to :exercise_template, optional: true
-  has_many :set_entries, -> { order(:set_number) }, dependent: :destroy
+  has_many :set_entries, -> { order(:set_number) }, dependent: :delete_all
 
   scope :completed, -> { where(completed: true) }
 

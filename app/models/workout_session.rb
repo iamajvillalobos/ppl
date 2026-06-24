@@ -1,6 +1,8 @@
 class WorkoutSession < ApplicationRecord
   belongs_to :workout_template
-  has_many :exercise_sessions, -> { order(:position) }, dependent: :destroy
+  # delete_all + Postgres ON DELETE CASCADE removes children in one statement
+  # rather than instantiating and destroying each row (costly across regions).
+  has_many :exercise_sessions, -> { order(:position) }, dependent: :delete_all
 
   STATUSES = %w[in_progress completed].freeze
 

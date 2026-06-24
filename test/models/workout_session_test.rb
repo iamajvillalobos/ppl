@@ -39,4 +39,31 @@ class WorkoutSessionTest < ActiveSupport::TestCase
     assert session.completed?
     assert_equal "completed", session.reload.status
   end
+
+  test "destroying a session removes all its exercises and sets" do
+    session = WorkoutSession.start_from(@push)
+    exercise_ids = session.exercise_sessions.pluck(:id)
+    set_ids = SetEntry.where(exercise_session_id: exercise_ids).pluck(:id)
+
+    assert_equal 3, exercise_ids.size
+    assert_equal 7, set_ids.size
+
+    session.destroy
+
+    assert_not WorkoutSession.exists?(session.id)
+    assert_equal 0, ExerciseSession.where(id: exercise_ids).count, "exercise sessions should be gone"
+    assert_equal 0, SetEntry.where(id: set_ids).count, "set entries should cascade-delete"
+  end
+
+  test "deleting a session leaves no orphaned set entries via the database cascade" do
+    session = WorkoutSession.start_from(@push)
+    exercise = session.exercise_sessions.first
+
+    # Delete the session row directly (no Rails callbacks) to prove the DB
+    # foreign key cascades to exercise_sessions and set_entries.
+    WorkoutSession.where(id: session.id).delete_all
+
+    assert_equal 0, ExerciseSession.where(workout_session_id: session.id).count
+    assert_equal 0, SetEntry.where(exercise_session_id: exercise.id).count
+  end
 end
