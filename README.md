@@ -92,6 +92,37 @@ Model tests cover the next-workout rotation, building sessions from templates,
 and the progression helper. System tests cover starting a workout, logging sets,
 and completing a workout.
 
+## Deploy to Render
+
+The repo includes a `render.yaml` Blueprint that runs the app as a Docker web
+service. The database is **not** managed by Render — it points at your Supabase
+Postgres.
+
+1. In Supabase, open **Connect** and copy the **Session pooler** connection string:
+   `postgresql://postgres.[PROJECT-REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:5432/postgres`
+
+   > **Use the Session pooler, not the Direct connection.** Render is IPv4-only,
+   > but Supabase's free-tier direct connection (`db.[PROJECT].supabase.co:5432`) is
+   > IPv6-only, so Render can't reach it. The session pooler is IPv4 and supports
+   > prepared statements + advisory locks, so migrations work with no app changes.
+   > Avoid the Transaction pooler (port `6543`) — it breaks migrations. Append
+   > `?sslmode=require` if you hit SSL errors.
+
+2. In Render: **New → Blueprint**, point it at this repo. It picks up `render.yaml`.
+3. Set the two secret env vars in the Render dashboard (they're `sync: false`):
+   - `RAILS_MASTER_KEY` — the contents of `config/master.key`
+   - `DATABASE_URL` — the session pooler string from step 1
+4. Deploy. On boot the container runs `db:prepare` (loads schema + migrations) and
+   `db:seed` (loads the Push/Pull/Legs plan, idempotent), so there's nothing to run
+   by hand — handy since the free tier has no shell.
+
+Notes:
+- `HTTP_PORT=10000` in `render.yaml` makes Thruster listen on the port Render routes
+  to. Render terminates TLS at the edge; `config.assume_ssl` is enabled so cookies
+  and generated URLs use https.
+- Health checks hit `/up`.
+- Free web services sleep after inactivity and cold-start on the next request.
+
 ## Deployment (cheap VPS)
 
 The project ships with a `Dockerfile` and a Kamal config (`config/deploy.yml`).

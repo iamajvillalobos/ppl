@@ -24,10 +24,12 @@ Rails.application.configure do
   # Store uploaded files on the local file system (see config/storage.yml for options).
   config.active_storage.service = :local
 
-  # Assume all access to the app is happening through a SSL-terminating reverse proxy.
-  # config.assume_ssl = true
+  # Render (and most PaaS) terminate TLS at the edge and forward HTTP internally,
+  # so trust the proxy: secure cookies, correct request scheme, https URLs.
+  config.assume_ssl = true
 
-  # Force all access to the app over SSL, use Strict-Transport-Security, and use secure cookies.
+  # Render's edge already redirects http -> https, so app-level force_ssl is left
+  # off to keep internal health checks (plain HTTP) returning 200 instead of 301.
   # config.force_ssl = true
 
   # Skip http-to-https redirect for the default health check endpoint.
