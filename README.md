@@ -21,7 +21,7 @@ Protect it with HTTP basic auth at your reverse proxy (see *Deployment* below).
 ## Tech
 
 - Ruby on Rails 8.1, Ruby 4.0 (`.ruby-version`)
-- SQLite
+- PostgreSQL everywhere — a local Docker Postgres in dev/test, Supabase in production
 - Hotwire (Turbo/Stimulus) + importmap — no build step
 - Plain CSS in `app/assets/stylesheets/application.css`, system fonts, dark mode
 
@@ -44,12 +44,31 @@ Then open http://localhost:3000 on your phone or browser.
 
 ## Database setup
 
-The app uses SQLite. Database files live in `storage/`.
+The app uses **PostgreSQL** in every environment. Locally, dev and test connect to
+a Postgres on `localhost:5432` (defaults: user `postgres`, password `postgres`).
+The `pg` gem builds against Homebrew's keg-only `libpq`:
 
 ```bash
-bin/rails db:prepare   # create + migrate (safe to run repeatedly)
+bundle config set --local build.pg "--with-opt-dir=$(brew --prefix libpq)"
+```
+
+If you don't already have a local Postgres, run one in Docker:
+
+```bash
+docker run -d --name postgres17 -p 5432:5432 \
+  -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres \
+  -v postgres17_data:/var/lib/postgresql/data postgres:17
+```
+
+Then create and migrate the databases (`ppl_development`, `ppl_test`):
+
+```bash
+bin/rails db:prepare   # create + load schema + seed (safe to run repeatedly)
 bin/rails db:migrate   # run pending migrations
 ```
+
+Override connection details with the standard `PGHOST` / `PGPORT` / `PGUSER` /
+`PGPASSWORD` env vars. Production reads `DATABASE_URL` instead (see *Deployment*).
 
 ## Seed the default workout plan
 
@@ -59,7 +78,7 @@ bin/rails db:seed
 
 Seeds are **idempotent** — templates are matched by name and exercises by name
 within their template, so running it multiple times will not create duplicates.
-You can also edit the plan in-app under **Settings**.
+To tweak the plan, edit `db/seeds.rb` and re-run `bin/rails db:seed`.
 
 ## Running tests
 
@@ -78,46 +97,56 @@ and completing a workout.
 The project ships with a `Dockerfile` and a Kamal config (`config/deploy.yml`).
 Kamal deploys the app as a Docker container to any VPS over SSH.
 
-1. Edit `config/deploy.yml`: set your server IP under `servers.web`, your image
+1. Create a project on [Supabase](https://supabase.com) and copy its Postgres
+   connection string from **Project Settings → Database**, e.g.
+   `postgresql://postgres:[PASSWORD]@db.[PROJECT].supabase.co:5432/postgres`.
+2. Edit `config/deploy.yml`: set your server IP under `servers.web`, your image
    `registry`, and (optionally) a `proxy.host` for SSL via Let's Encrypt.
-2. Put your `RAILS_MASTER_KEY` in `.kamal/secrets`.
-3. Deploy:
+3. Provide secrets to Kamal — `.kamal/secrets` reads `RAILS_MASTER_KEY` from
+   `config/master.key` and `DATABASE_URL` from your shell. Export the Supabase
+   string before deploying:
+
+   ```bash
+   export DATABASE_URL='postgresql://postgres:[PASSWORD]@db.[PROJECT].supabase.co:5432/postgres'
+   ```
+
+4. Deploy:
 
    ```bash
    bin/kamal setup     # first time
    bin/kamal deploy    # subsequent deploys
    ```
 
-4. Seed the plan on the server once:
+   On boot the container runs `bin/rails db:prepare`, which loads the schema and
+   runs migrations against Supabase.
+
+5. Seed the plan on the server once:
 
    ```bash
    bin/kamal app exec 'bin/rails db:seed'
    ```
 
-### SQLite persistent storage
+> **Connection string note:** use the **direct** connection (port `5432`) so
+> migrations and prepared statements work. If you use Supabase's transaction
+> pooler (port `6543`) instead, append `?prepared_statements=false` to the URL.
 
-SQLite database files are stored in `storage/`, which Kamal mounts as a persistent
-Docker volume (`config/deploy.yml`):
+### Persistent storage
 
-```yaml
-volumes:
-  - "ppl_storage:/rails/storage"
-```
+The database lives on Supabase, so nothing DB-related needs a server volume.
+The Kamal volume (`ppl_storage:/rails/storage` in `config/deploy.yml`) is only for
+local Active Storage uploads — keep it if you use Active Storage, otherwise it's
+harmless.
 
-This keeps your data across deploys and container restarts. Point this at a mounted
-disk that is backed up off-server if you can.
+### Database backup
 
-### SQLite backup
-
-Back up the production database with the SQLite online backup command (safe while
-the app is running):
+Supabase takes automatic daily backups on the free tier. For your own copy, use
+`pg_dump` against the connection string:
 
 ```bash
-# On the server / inside the container, with the storage volume mounted:
-sqlite3 storage/production.sqlite3 ".backup '/backups/ppl-$(date +%F).sqlite3'"
+pg_dump "$DATABASE_URL" --no-owner --format=custom --file="ppl-$(date +%F).dump"
 ```
 
-Copy the resulting file off the server (e.g. `scp`, `rclone`, or a cron job).
+Restore with `pg_restore --clean --no-owner -d "$DATABASE_URL" ppl-YYYY-MM-DD.dump`.
 
 ### ⚠️ Protect the app — there is no login
 
